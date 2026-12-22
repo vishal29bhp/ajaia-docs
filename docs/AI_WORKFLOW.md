@@ -17,6 +17,10 @@ The assignment was first turned into a structured brief: role, context, task, fo
 
 ## What was changed or rejected
 
+**My own call: I rejected the first design.** It worked and its tests passed, but it was too basic. I supplied reference designs, and the interface was rebuilt to follow them: a white panel in a grey frame, a sidebar, lime accents, cards for recent documents and a table of all documents.
+
+The other changes along the way:
+
 | First version or obvious option | What happened |
 | --- | --- |
 | Real-time co-editing | Rejected while planning. Too much infrastructure for the timebox. Version-checked autosave protects people's text at a fraction of the cost |
