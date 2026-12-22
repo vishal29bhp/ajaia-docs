@@ -2,7 +2,7 @@
 
 A lightweight collaborative document editor: write rich text in the browser, import files, and share documents with teammates as editors or viewers.
 
-**Live app:** LIVE_URL
+**Live app:** <https://ajaia-docs-2sq6.onrender.com>
 
 The live app runs on a free plan that sleeps after 15 minutes without traffic, so the first visit can take about a minute.
 
@@ -54,7 +54,7 @@ npx playwright install chromium       # once
 npm run test:e2e                      # browser tests against the production build
 ```
 
-`E2E_CHANNEL=chrome npm run test:e2e` uses an installed Chrome instead of downloading one. CI runs everything on each push, and runs the API tests a second time against a real Postgres server.
+`E2E_CHANNEL=chrome npm run test:e2e` uses an installed Chrome instead of downloading one. CI runs everything on each push, and runs the API tests a second time against a real Postgres server. The **Live check** workflow runs the browser tests against a deployed address and deletes the documents it creates.
 
 ## File import
 

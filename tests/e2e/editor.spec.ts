@@ -1,7 +1,20 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
+/** Documents created during a test, deleted afterwards so a live site isn't left cluttered. */
+let created: { page: Page; id: string }[] = [];
+
+test.afterEach(async () => {
+  for (const { page, id } of created) await page.request.delete(`/api/documents/${id}`);
+  created = [];
+});
+
 async function signIn(browser: Browser, name: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
+  page.on("response", async (response) => {
+    if (response.status() !== 201) return;
+    const body = await response.json();
+    created.push({ page, id: (body.document ?? body).id });
+  });
   await page.goto("/");
   await page.getByRole("button", { name }).click();
   await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();

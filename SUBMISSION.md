@@ -1,6 +1,6 @@
 # Submission
 
-- **Live app:** LIVE_URL
+- **Live app:** <https://ajaia-docs-2sq6.onrender.com>
 - **Source:** <https://github.com/vishal29bhp/ajaia-docs>
 - **Walkthrough video:** see [`VIDEO_URL.txt`](VIDEO_URL.txt)
 - **Accounts:** `maya@ajaia.test`, `jonas@ajaia.test`, `priya@ajaia.test`, `sam@ajaia.test`. The password for all four is `ajaia-demo`.
