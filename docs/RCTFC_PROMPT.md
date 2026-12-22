@@ -22,21 +22,21 @@ Build and deploy a working web app in which a user can:
 3. **Share.** Every document has one owner, who can grant another user access, change it, and revoke it. Owned and shared documents are visibly distinct.
 4. **Persist.** Documents, formatting and shares survive a refresh and a server restart.
 5. **Hold up.** Validate input on the server, enforce access on the server, show useful errors, and never silently lose someone's typing.
-
 6. **Look like a finished product.** Follow the reference designs supplied by the product owner: a grey frame around one white rounded panel, a sidebar with search, lime accents, illustrated quick actions, pastel cards for recent documents, and a table of all documents. Take the style from the references, not their feature lists. Every control on screen must do something real.
 7. **Prove it before every deploy.** Write and run the five test suites below. A commit that hasn't passed all of them must not reach the live site.
+8. **Go back, and take it with you.** Added after the core worked and was live. Owners and editors can view earlier versions of a document and restore one, and a restore can itself be undone. Anyone who can read a document can download it as Markdown or Word, and importing that file gives the same document back.
 
 | Suite | Must cover |
 | --- | --- |
 | Unit | Content validation, previews, search and formatting, without a server or database |
-| Integration | The real API and database: sign-in, documents, sharing, import, simultaneous saves, restart |
-| Performance | Many people listing, opening and saving at once, with a time budget for the slowest 5%, plus import time and download size |
+| Integration | The real API and database: sign-in, documents, sharing, import, export, version history, simultaneous saves, restart |
+| Performance | Many people listing, opening and saving at once, with a time budget for the slowest 5%, plus import and export time and the size of the page |
 | Penetration | Attempted attacks: other people's documents, injection, scripts in files, forged sessions, password guessing, zip bombs, data leaks. Also a scanner and a dependency audit |
 | Browser automation | The main journeys as separate signed-in people, conflicts, lost connections and accessibility |
 
 When a test finds a real weakness, fix the product. Do not loosen the test to make it pass. If a test measures the wrong thing, correct it and say why.
 
-Work in this order: data model and access rules, API with tests, editor UI, all five test suites, deployment, documentation. Take at most one stretch item, and only after the core works: viewer and editor roles.
+Work in this order: data model and access rules, API with tests, editor UI, all five test suites, deployment, documentation. Stretch items come only after the core works. The first is viewer and editor roles. The product owner then compared the app with Word online and chose two more, version history and export. Everything else in that comparison stays out.
 
 ## Format
 
@@ -47,7 +47,7 @@ Work in this order: data model and access rules, API with tests, editor UI, all 
 
 ## Constraints
 
-- Scope: no real-time co-editing, comments, version history, folders, full-text search, tables or images. The library search covers titles and owners only. List each cut and the reason for it.
+- Scope: no real-time co-editing, comments, folders, full-text search, tables or images. The library search covers titles and owners only. List each cut and the reason for it.
 - Reviewers must not have to pay for or sign up to anything. Local setup is `npm install` and `npm run dev`, with no database to install.
 - The server is the authority on access. The UI hides what a user cannot do, but never enforces it alone.
 - Do not return raw imported HTML to the browser. Convert it to the editor's own document format and validate that.
@@ -61,5 +61,6 @@ Work in this order: data model and access rules, API with tests, editor UI, all 
 - [ ] All five core capabilities work in a real browser against the deployed build.
 - [ ] Two accounts can demonstrate owner, editor, viewer and no-access behaviour.
 - [ ] Typecheck, all five test suites and the build pass from a clean checkout, and the deploy is blocked when they do not.
+- [ ] An earlier version can be restored, and an exported file imports back unchanged.
 - [ ] The screens follow the reference designs at desktop and phone widths, and pass an automated accessibility check.
 - [ ] The documents listed under Format are written and match what the app does.

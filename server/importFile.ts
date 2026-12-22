@@ -77,8 +77,8 @@ async function docxToHtml(data: Buffer): Promise<string> {
     const { value } = await mammoth.convertToHtml(
       { buffer: data },
       {
-        // Mammoth ignores underline unless told otherwise.
-        styleMap: ["u => u"],
+        // Mammoth ignores underline and quotes unless told otherwise.
+        styleMap: ["u => u", "p[style-name='Quote'] => blockquote > p:fresh"],
         // Keep a marker so the reader is told, without inlining the image data.
         convertImage: mammoth.images.imgElement(async () => ({ src: "" })),
       },
@@ -103,7 +103,10 @@ export async function importFile(filename: string, data: Buffer): Promise<Import
       break;
     case ".md":
       result = await refuseDeepNesting(async () =>
-        htmlToContent(await marked.parse(decodeText(data))),
+        // Marked ends every code block with a line break that isn't part of the code.
+        htmlToContent(
+          (await marked.parse(decodeText(data))).replaceAll("\n</code></pre>", "</code></pre>"),
+        ),
       );
       break;
     case ".docx":

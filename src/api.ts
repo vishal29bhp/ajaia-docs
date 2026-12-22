@@ -2,11 +2,14 @@ import type {
   ApiErrorBody,
   DocumentDetail,
   DocumentListItem,
+  DocumentVersion,
+  ExportFormat,
   ImportResult,
   RichTextNode,
   Share,
   ShareRole,
   User,
+  VersionSummary,
 } from "../shared/types";
 
 /** A failed request. `message` is written for the person using the app. */
@@ -23,11 +26,10 @@ export class RequestError extends Error {
 export const errorMessage = (err: unknown) =>
   err instanceof RequestError ? err.message : "Something went wrong. Please try again.";
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const isForm = body instanceof FormData;
-  let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    return await fetch(`/api${path}`, {
       method,
       headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
       body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
@@ -35,6 +37,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch {
     throw new RequestError(0, "Can't reach the server. Check your connection.");
   }
+}
+
+async function readJson<T>(response: Response): Promise<T> {
   if (response.status === 204) return undefined as T;
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok || data === null) {
@@ -43,6 +48,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   return data as T;
 }
+
+const request = async <T>(method: string, path: string, body?: unknown): Promise<T> =>
+  readJson<T>(await send(method, path, body));
 
 export const api = {
   me: () => request<User>("GET", "/auth/me"),
@@ -60,6 +68,17 @@ export const api = {
   saveContent: (id: string, content: RichTextNode, baseVersion: number) =>
     request<DocumentDetail>("PATCH", `/documents/${id}`, { content, baseVersion }),
   deleteDocument: (id: string) => request<void>("DELETE", `/documents/${id}`),
+  exportDocument: async (id: string, format: ExportFormat): Promise<Blob> => {
+    const response = await send("GET", `/documents/${id}/export?format=${format}`);
+    return response.ok ? response.blob() : readJson<never>(response);
+  },
+
+  listVersions: (id: string) => request<VersionSummary[]>("GET", `/documents/${id}/versions`),
+  getVersion: (id: string, version: number) =>
+    request<DocumentVersion>("GET", `/documents/${id}/versions/${version}`),
+  restoreVersion: (id: string, version: number) =>
+    request<DocumentDetail>("POST", `/documents/${id}/versions/${version}/restore`),
+
   importFile: (file: File) => {
     const form = new FormData();
     form.append("file", file);

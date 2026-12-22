@@ -53,6 +53,19 @@ export interface DocumentDetail extends DocumentSummary {
   version: number;
 }
 
+/** One entry in a document's history. */
+export interface VersionSummary {
+  version: number;
+  savedAt: string;
+  savedBy: string;
+}
+
+export interface DocumentVersion extends VersionSummary {
+  content: RichTextNode;
+}
+
+export type ExportFormat = "md" | "docx";
+
 export interface Share {
   user: User;
   role: ShareRole;

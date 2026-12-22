@@ -41,6 +41,21 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS shares_user ON shares(user_id)`,
   // Added after the first release. Null until fillMissingPreviews has run.
   `ALTER TABLE documents ADD COLUMN IF NOT EXISTS preview jsonb`,
+  // Who wrote the current content, and when that spell of editing began. Null on documents
+  // saved before version history existed, where updated_by and updated_at stand in for them.
+  `ALTER TABLE documents
+     ADD COLUMN IF NOT EXISTS content_by text REFERENCES users(id),
+     ADD COLUMN IF NOT EXISTS content_at timestamptz,
+     ADD COLUMN IF NOT EXISTS content_started_at timestamptz`,
+  // Earlier contents only. The current one stays in documents.
+  `CREATE TABLE IF NOT EXISTS document_versions (
+    document_id uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    version     integer NOT NULL,
+    content     jsonb NOT NULL,
+    saved_by    text NOT NULL REFERENCES users(id),
+    saved_at    timestamptz NOT NULL,
+    PRIMARY KEY (document_id, version)
+  )`,
 ];
 
 /**

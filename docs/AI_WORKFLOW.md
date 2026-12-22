@@ -30,12 +30,17 @@ The assignment was first turned into a structured brief: role, context, task, fo
 | Markdown nested thousands of levels deep | Fixed after an attack test caused a server error. It now gets a clear message |
 | Clicking in a shared document that ended with a list | Fixed. The editor library added an empty line, which was saved and credited to someone who had only come to read |
 | A load test with no pauses between actions | Corrected. It measured a flood of requests, not people. Pauses were added, and the budgets stayed the same |
+| Keeping every autosave in the version history | Rejected. It would add a version every second or so. One person's saves within five minutes count as one |
+| Word export with plain headings | Fixed after opening the file. Each piece of text switched off its heading's bold. The import test had passed, because it compares structure and not looks |
+| Imported code blocks | Fixed. Exporting and importing again showed that each gained an empty last line |
+| Text the database can't store, such as a NUL character | Fixed. An attack test for the new features covers it, and it now gets a clear message |
 | Leaving a document right after a save conflict | Changed after review. It dropped the unsaved text without asking. It now asks first |
 
 ## How it was checked
 
 - **Before every deploy:** five suites (unit, integration, penetration, performance and browser automation) must pass, or the build stops.
 - **Access and data rules:** API tests cover owner, editor, viewer and stranger, revoked access, and two simultaneous saves of which exactly one may win. They run against PGlite and a real Postgres server.
+- **Version history and export:** tests cover restoring, a save and a restore at the same moment, and exported files that must import back as the same document.
 - **Imports:** tests use real Markdown, Word and text input, plus embedded scripts, damaged files and files with the wrong extension.
 - **User experience:** browser tests drive the production build with separate signed-in people. Every screen gets an automated accessibility check, and was reviewed at desktop and phone widths.
 - **Types:** strict TypeScript across the API boundary, checked in CI on every push.

@@ -85,11 +85,16 @@ export function useAutosave(
     [editor],
   );
 
-  const loadLatest = useCallback(async () => {
-    const latest = await api.getDocument(id);
-    applyRemote(latest);
-    onRemoteChange(latest);
-  }, [applyRemote, id, onRemoteChange]);
+  /** Shows a stored state of the document in place of what the editor holds. */
+  const adopt = useCallback(
+    (stored: DocumentDetail) => {
+      applyRemote(stored);
+      onRemoteChange(stored);
+    },
+    [applyRemote, onRemoteChange],
+  );
+
+  const loadLatest = useCallback(async () => adopt(await api.getDocument(id)), [adopt, id]);
 
   useEffect(() => {
     if (!editor) return;
@@ -139,5 +144,5 @@ export function useAutosave(
     };
   }, [applyRemote, flush, id, onRemoteChange]);
 
-  return { state, flush, loadLatest };
+  return { state, flush, loadLatest, adopt };
 }

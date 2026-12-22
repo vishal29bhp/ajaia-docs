@@ -964,8 +964,91 @@ dialog::backdrop {
 
 .dialog-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 10px;
+}
+
+dialog.wide {
+  width: min(1040px, 100% - 32px);
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 16px;
+  height: min(600px, 100dvh - 210px);
+}
+
+.version-list {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  overflow-y: auto;
+}
+
+.version-list button {
+  display: grid;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+}
+
+.version-list button:hover {
+  background: var(--hover);
+}
+
+.version-list button[aria-current] {
+  background: var(--lime-tint);
+}
+
+.version-list button:focus-visible {
+  outline-offset: -2px;
+}
+
+.version-content {
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.version-content .page {
+  padding: 24px 26px 40px;
+  font-size: 16px;
+}
+
+.version-content > p {
+  padding: 24px 26px;
+}
+
+.download-options {
+  display: grid;
+  gap: 10px;
+}
+
+.download-options button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--quiet);
+  text-align: left;
+}
+
+.download-options button:hover:not(:disabled) {
+  border-color: var(--lime-dark);
+  background: var(--lime-tint);
+}
+
+.download-options strong,
+.download-options .muted {
+  display: block;
 }
 
 .dialog-actions.spread {
@@ -1116,7 +1199,16 @@ dialog::backdrop {
   }
 
   .title-field {
-    flex: 1 1 60%;
+    flex: 1 1 100%;
+  }
+
+  .button-text {
+    display: none;
+  }
+
+  .versions {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(90px, 32%) minmax(0, 1fr);
   }
 
   .page {

@@ -28,6 +28,8 @@ The first visit can take about a minute, because the free hosting plan sleeps wh
 - Bold, italic, underline, strikethrough, three heading levels, bulleted and numbered lists, quotes, undo and redo
 - Import `.txt`, `.md` and `.docx` files up to 2 MB as new documents
 - Share with a teammate as editor or viewer, change their role, or remove them
+- Version history: see who changed what and when, view an earlier version and restore it
+- Download any document you can read as Word or Markdown
 - A library with recent documents, search, and separate "My documents" and "Shared with me" views
 - An outline of the open document's headings
 - Documents, formatting and shares survive refreshes and restarts
@@ -37,10 +39,11 @@ The first visit can take about a minute, because the free hosting plan sleeps wh
 
 - No real-time co-editing. An open document picks up other people's saves within about ten seconds, and simultaneous edits produce a choice, not a merge.
 - Imports leave out images and turn tables into plain paragraphs.
+- Version history shows whole versions, without highlighting what changed.
 - Accounts are seeded. There is no signup.
 
 The reasons are in the [architecture note](docs/ARCHITECTURE.md).
 
 ## Next, with another 2 to 4 hours
 
-Version history with restore, export to Markdown and Word, and a "currently editing" indicator.
+A "currently editing" indicator, highlighted differences between versions, and comments.

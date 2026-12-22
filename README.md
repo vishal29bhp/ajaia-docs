@@ -1,6 +1,6 @@
 # Ajaia Docs
 
-A lightweight collaborative document editor: write rich text in the browser, import files, and share documents with teammates as editors or viewers.
+A lightweight collaborative document editor: write rich text in the browser, import files, share documents with teammates as editors or viewers, go back to earlier versions, and download as Word or Markdown.
 
 **Live app:** <https://ajaia-docs-2sq6.onrender.com>
 
@@ -25,6 +25,8 @@ Every account uses the password `ajaia-demo`. The sign-in page also has one-clic
 4. Open **Share** and add **Sam** as a viewer.
 5. In a private window, sign in as **Sam**. The document is under **Shared with me** and is read-only.
 6. Change Sam to "Can edit". After about ten seconds Sam's window becomes editable, without a reload.
+7. Type something as Sam. In Maya's window open **History**, pick the earlier version and restore it.
+8. Choose **Download** to save the document as Word or Markdown.
 
 ## Run it locally
 
@@ -56,7 +58,7 @@ npm test                              # all five suites
 | Suite | Command | What it does |
 | --- | --- | --- |
 | Unit | `npm run test:unit` | Content validation, previews, search, dates |
-| Integration | `npm run test:integration` | The real API on a real database, including simultaneous saves and restarts |
+| Integration | `npm run test:integration` | The real API on a real database, including version history, export, simultaneous saves and restarts |
 | Penetration | `npm run test:security` | Attempts attacks on the API and passes when they fail |
 | Performance | `npm run test:performance` | 20 busy people at once, checked against time budgets |
 | Browser automation | `npm run test:e2e` | Full journeys in Chrome as different people, plus accessibility |
@@ -74,6 +76,13 @@ The **Live check** workflow runs the browser tests against a deployed address an
 - Not kept: images are left out and tables become plain paragraphs. The app says so after the import.
 - Text files must be UTF-8. Very long formatted files (roughly 300 pages) are refused.
 
+## Version history and download
+
+- Owners and editors can view and restore earlier versions. Viewers can't.
+- Saves by one person within five minutes count as one version. The newest 50 earlier versions are kept.
+- Restoring adds a new version, so nothing is lost and it can be undone.
+- Everyone who can open a document can download it as `.docx` or `.md`. Markdown has no underline, so it is written as `<u>`. Word files show code in a typewriter font, which isn't recognized as code when imported again.
+
 ## Deploy it
 
 [`render.yaml`](render.yaml) describes one free web service and one free Postgres database on [Render](https://render.com). In the Render dashboard choose **New > Blueprint** and select this repository. Tables, demo accounts and sample documents are created on first start.
@@ -83,7 +92,7 @@ Render deletes free Postgres databases after 30 days plus a grace period, so a l
 ## Where things are
 
 ```
-server/   Express API: sign-in, documents, sharing, import, database
+server/   Express API: sign-in, documents, sharing, versions, import, export, database
 shared/   Types and the document format, used by both sides
 src/      React app
 tests/    One folder for each test suite

@@ -1,6 +1,6 @@
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { ArrowLeft, Eye, Users } from "lucide-react";
+import { ArrowLeft, Download, Eye, History, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { documentExtensions } from "../shared/editorSchema";
 import { type DocumentDetail, MAX_TITLE_LENGTH, type RichTextNode } from "../shared/types";
@@ -8,12 +8,14 @@ import { AccessBadge } from "./AccessBadge";
 import { api, errorMessage } from "./api";
 import { Avatar } from "./Avatar";
 import { Dialog } from "./Dialog";
+import { DownloadDialog } from "./DownloadDialog";
 import { Logo } from "./Logo";
 import { Outline } from "./Outline";
 import { documentPath, navigate } from "./router";
 import { ShareDialog } from "./ShareDialog";
 import { Toolbar } from "./Toolbar";
 import { type SaveState, useAutosave } from "./useAutosave";
+import { VersionHistory } from "./VersionHistory";
 
 export function EditorPage({ id, importWarnings }: { id: string; importWarnings: string[] }) {
   const [document, setDocument] = useState<DocumentDetail | null>(null);
@@ -45,8 +47,8 @@ interface EditorProps {
 function DocumentEditor({ initial, importWarnings }: EditorProps) {
   // Everything about the document except its content, which the editor holds.
   const [meta, setMeta] = useState(initial);
-  const [sharing, setSharing] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const [dialog, setDialog] = useState<"share" | "leave" | "history" | "download" | null>(null);
+  const closeDialog = () => setDialog(null);
   const [warnings, setWarnings] = useState(importWarnings);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -57,7 +59,7 @@ function DocumentEditor({ initial, importWarnings }: EditorProps) {
     editorProps: { attributes: { "aria-label": "Document content", class: "page" } },
   });
 
-  const { state, flush, loadLatest } = useAutosave(editor, initial, setMeta);
+  const { state, flush, loadLatest, adopt } = useAutosave(editor, initial, setMeta);
   const canEdit = meta.access !== "viewer";
   const blocked = state.status === "blocked";
 
@@ -92,8 +94,15 @@ function DocumentEditor({ initial, importWarnings }: EditorProps) {
 
   async function leave() {
     if (await flush()) navigate("/");
-    else setLeaving(true);
+    else setDialog("leave");
   }
+
+  /** History and downloads come from the server, so what was just typed has to be there first. */
+  const openSaved = (next: "history" | "download") =>
+    attempt(async () => {
+      if (await flush()) setDialog(next);
+      else setActionError("Your latest changes aren't saved yet, so this has to wait.");
+    });
 
   return (
     <div className="frame">
@@ -117,8 +126,26 @@ function DocumentEditor({ initial, importWarnings }: EditorProps) {
         <header className="panel-header">
           <TitleField title={meta.title} readOnly={!canEdit || blocked} onRename={rename} />
           {canEdit && <SaveStatus state={state} onRetry={() => void flush()} />}
+          {canEdit && (
+            <button
+              className="button quiet"
+              aria-label="Version history"
+              title="Version history"
+              onClick={() => void openSaved("history")}
+            >
+              <History size={17} /> <span className="button-text">History</span>
+            </button>
+          )}
+          <button
+            className="button quiet"
+            aria-label="Download"
+            title="Download"
+            onClick={() => void openSaved("download")}
+          >
+            <Download size={17} /> <span className="button-text">Download</span>
+          </button>
           {meta.access === "owner" ? (
-            <button className="button primary" onClick={() => setSharing(true)}>
+            <button className="button primary" onClick={() => setDialog("share")}>
               <Users size={16} /> Share{meta.sharedWith > 0 && ` (${meta.sharedWith})`}
             </button>
           ) : (
@@ -177,18 +204,29 @@ function DocumentEditor({ initial, importWarnings }: EditorProps) {
         </div>
       </main>
 
-      {sharing && (
+      {dialog === "share" && (
         <ShareDialog
           document={meta}
-          onClose={() => setSharing(false)}
+          onClose={closeDialog}
           onChanged={(sharedWith) => setMeta((current) => ({ ...current, sharedWith }))}
         />
       )}
-      {leaving && (
-        <Dialog title="Leave without saving?" onClose={() => setLeaving(false)}>
+      {dialog === "history" && (
+        <VersionHistory
+          document={meta}
+          onClose={closeDialog}
+          onRestored={(restored) => {
+            adopt(restored);
+            closeDialog();
+          }}
+        />
+      )}
+      {dialog === "download" && <DownloadDialog document={meta} onClose={closeDialog} />}
+      {dialog === "leave" && (
+        <Dialog title="Leave without saving?" onClose={closeDialog}>
           <p>Your latest changes to this document haven't been saved. Leaving will lose them.</p>
           <div className="dialog-actions">
-            <button className="button" onClick={() => setLeaving(false)}>
+            <button className="button" onClick={closeDialog}>
               Stay here
             </button>
             <button className="button danger" onClick={() => navigate("/")}>

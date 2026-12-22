@@ -19,8 +19,10 @@ import { currentUser, requireUser } from "./auth.js";
 import { emptyContent, parseContent } from "./content.js";
 import type { Db } from "./db.js";
 import { ApiError, badRequest, forbidden, notFound } from "./errors.js";
+import { exportFile } from "./exportFile.js";
 import { importFile } from "./importFile.js";
 import { buildPreview } from "./preview.js";
+import { listVersions, loadVersion, saveContent } from "./versions.js";
 
 interface SummaryRow {
   id: string;
@@ -100,6 +102,10 @@ const shareSchema = z.object({
   role: z.enum(["viewer", "editor"], "Choose viewer or editor."),
 });
 
+const exportSchema = z.object({
+  format: z.enum(["md", "docx"], "Choose Markdown (md) or Word (docx)."),
+});
+
 export function documentsRouter(db: Db): Router {
   const router = Router();
   router.use(requireUser(db));
@@ -119,6 +125,14 @@ export function documentsRouter(db: Db): Router {
   async function loadOwned(id: string, user: User): Promise<DocumentDetail> {
     const document = await load(id, user);
     if (document.access !== "owner") throw forbidden("Only the owner can do that.");
+    return document;
+  }
+
+  async function loadEditable(id: string, user: User): Promise<DocumentDetail> {
+    const document = await load(id, user);
+    if (document.access === "viewer") {
+      throw forbidden("You have view-only access to this document.");
+    }
     return document;
   }
 
@@ -183,42 +197,55 @@ export function documentsRouter(db: Db): Router {
 
   router.patch("/:id", async (req, res) => {
     const user = currentUser(res);
-    const document = await load(req.params.id, user);
-    if (document.access === "viewer")
-      throw forbidden("You have view-only access to this document.");
-
+    const document = await loadEditable(req.params.id, user);
     const body = updateSchema.parse(req.body);
-    const content = body.content === undefined ? null : parseContent(body.content);
 
-    // The version check is part of the write, so of two saves made at once only one wins.
-    const { rows } = await db.query(
-      `UPDATE documents
-          SET title      = COALESCE($2, title),
-              content    = COALESCE($3::jsonb, content),
-              preview    = COALESCE($6::jsonb, preview),
-              version    = version + CASE WHEN $3::jsonb IS NULL THEN 0 ELSE 1 END,
-              updated_at = now(),
-              updated_by = $4
-        WHERE id = $1 AND ($3::jsonb IS NULL OR version = $5)
-        RETURNING id`,
-      [
-        document.id,
-        body.title ?? null,
-        content && JSON.stringify(content),
-        user.id,
-        body.baseVersion ?? null,
-        content && JSON.stringify(buildPreview(content)),
-      ],
-    );
-    if (!rows[0]) {
-      const latest = await load(document.id, user);
-      throw new ApiError(
-        409,
-        "conflict",
-        `${latest.updatedBy} saved a newer version of this document.`,
+    if (body.content !== undefined) {
+      const saved = await saveContent(db, document.id, user.id, parseContent(body.content), {
+        baseVersion: body.baseVersion,
+      });
+      if (!saved) {
+        const latest = await load(document.id, user);
+        throw new ApiError(
+          409,
+          "conflict",
+          `${latest.updatedBy} saved a newer version of this document.`,
+        );
+      }
+    }
+    if (body.title !== undefined) {
+      await db.query(
+        "UPDATE documents SET title = $2, updated_at = now(), updated_by = $3 WHERE id = $1",
+        [document.id, body.title, user.id],
       );
     }
     res.json(await load(document.id, user));
+  });
+
+  // Earlier versions can hold text that was removed on purpose, so viewers don't see them.
+  router.get("/:id/versions", async (req, res) => {
+    const document = await loadEditable(req.params.id, currentUser(res));
+    res.json(await listVersions(db, document.id));
+  });
+
+  router.get("/:id/versions/:version", async (req, res) => {
+    const document = await loadEditable(req.params.id, currentUser(res));
+    res.json(await loadVersion(db, document.id, req.params.version));
+  });
+
+  router.post("/:id/versions/:version/restore", async (req, res) => {
+    const user = currentUser(res);
+    const document = await loadEditable(req.params.id, user);
+    const { content } = await loadVersion(db, document.id, req.params.version);
+    await saveContent(db, document.id, user.id, content, { keepPrevious: true });
+    res.json(await load(document.id, user));
+  });
+
+  router.get("/:id/export", async (req, res) => {
+    const document = await load(req.params.id, currentUser(res));
+    const { format } = exportSchema.parse(req.query);
+    const { filename, data } = await exportFile(document.title, document.content, format);
+    res.attachment(filename).send(data);
   });
 
   router.delete("/:id", async (req, res) => {

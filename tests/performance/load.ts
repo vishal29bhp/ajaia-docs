@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { DEMO_PASSWORD, DEMO_USERS } from "../../shared/demo";
-import type { DocumentDetail, RichTextNode } from "../../shared/types";
+import type { DocumentDetail, ImportResult, RichTextNode } from "../../shared/types";
 
 const PORT = 3400;
 const BASE = `http://localhost:${PORT}/api`;
@@ -24,6 +24,7 @@ const PAUSE_MS = 250;
 /** 95th percentile budgets in milliseconds. */
 const BUDGETS_MS: Record<string, number> = { list: 250, open: 200, save: 300 };
 const IMPORT_BUDGET_MS = 5_000;
+const EXPORT_BUDGET_MS = 3_000;
 const SCRIPT_BUDGET_KB = 250;
 
 const timings: Record<string, number[]> = { list: [], open: [], save: [] };
@@ -153,6 +154,19 @@ try {
   );
   if (!imported.ok) failures.push(`the import answered ${imported.status}`);
   if (importMs > IMPORT_BUDGET_MS) failures.push("the import is over its budget");
+
+  const { document: large } = (await imported.json()) as ImportResult;
+  for (const format of ["md", "docx"]) {
+    const started = performance.now();
+    const response = await fetch(`${BASE}/documents/${large.id}/export?format=${format}`, {
+      headers: { cookie: cookies[0]! },
+    });
+    await response.arrayBuffer();
+    const ms = performance.now() - started;
+    console.log(`Download it as .${format}: ${ms.toFixed(0)} ms (budget ${EXPORT_BUDGET_MS} ms)`);
+    if (!response.ok) failures.push(`the .${format} download answered ${response.status}`);
+    if (ms > EXPORT_BUDGET_MS) failures.push(`the .${format} download is over its budget`);
+  }
 
   const scriptKb = readdirSync("dist/client/assets")
     .filter((name) => name.endsWith(".js"))

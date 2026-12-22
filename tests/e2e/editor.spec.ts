@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
@@ -248,6 +249,78 @@ test("a dropped file is imported", async ({ browser }) => {
   await expect(content(page)).toHaveText("Dropped text");
 });
 
+test("an earlier version can be viewed and restored", async ({ browser }) => {
+  const maya = await signIn(browser, "Maya Chen");
+  const url = await newDocument(maya, "Release notes");
+  await content(maya).click();
+  await maya.keyboard.type("Maya's careful text");
+  await saved(maya);
+  await share(maya, "Jonas Weber", "Can edit");
+
+  const jonas = await signIn(browser, "Jonas Weber");
+  await jonas.goto(url);
+  await content(jonas).click();
+  await jonas.keyboard.press("ControlOrMeta+a");
+  await jonas.keyboard.type("Oops");
+  await saved(jonas);
+
+  await maya.reload();
+  await expect(content(maya)).toHaveText("Oops");
+  await maya.getByRole("button", { name: "Version history" }).click();
+  const dialog = maya.getByRole("dialog");
+  const shown = dialog.getByLabel("Version content");
+  const versions = dialog.getByRole("list", { name: "Versions" }).getByRole("button");
+  await expect(versions).toHaveCount(2);
+  await expect(versions.first()).toContainText("Jonas Weber");
+  await expect(shown).toHaveText("Oops");
+  await expect(dialog.getByRole("button", { name: "Restore this version" })).toBeDisabled();
+
+  await versions.last().click();
+  await expect(shown).toHaveText("Maya's careful text");
+  await dialog.getByRole("button", { name: "Restore this version" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(content(maya)).toHaveText("Maya's careful text");
+  // The other person's open page follows without a reload.
+  await expect(content(jonas)).toHaveText("Maya's careful text", { timeout: 15_000 });
+
+  // Typing carries on from the restored text.
+  await content(maya).click();
+  await maya.keyboard.press("ControlOrMeta+End");
+  await maya.keyboard.type(", continued");
+  await saved(maya);
+  await maya.reload();
+  await expect(content(maya)).toHaveText("Maya's careful text, continued");
+});
+
+test("a document downloads with what was just typed, also for a viewer", async ({ browser }) => {
+  const maya = await signIn(browser, "Maya Chen");
+  const url = await newDocument(maya, "Handover");
+  await content(maya).click();
+  await maya.getByRole("button", { name: "Bold" }).click();
+  await maya.keyboard.type("Ship it");
+
+  const download = async (page: Page, name: RegExp) => {
+    await page.getByRole("button", { name: "Download" }).click();
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("dialog").getByRole("button", { name }).click(),
+    ]);
+    return { name: file.suggestedFilename(), data: await readFile(await file.path()) };
+  };
+  const markdown = await download(maya, /Markdown/);
+  expect(markdown.name).toBe("Handover.md");
+  expect(markdown.data.toString()).toBe("**Ship it**\n");
+
+  await share(maya, "Priya Nair", "Can view");
+  const priya = await signIn(browser, "Priya Nair");
+  await priya.goto(url);
+  await expect(content(priya)).toBeVisible();
+  await expect(priya.getByRole("button", { name: "Version history" })).toHaveCount(0);
+  const word = await download(priya, /Word/);
+  expect(word.name).toBe("Handover.docx");
+  expect(word.data.subarray(0, 2).toString()).toBe("PK");
+});
+
 test("every screen passes an automated accessibility check", async ({ browser }) => {
   const check = async (page: Page) => {
     const { violations } = await new AxeBuilder({ page }).analyze();
@@ -265,5 +338,13 @@ test("every screen passes an automated accessibility check", async ({ browser })
   await check(page);
   await page.getByRole("button", { name: "Share" }).click();
   await expect(page.getByText("People with access")).toBeVisible();
+  await check(page);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Version history" }).click();
+  await expect(page.getByLabel("Version content")).toBeVisible();
+  await check(page);
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Download" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await check(page);
 });

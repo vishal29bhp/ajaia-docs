@@ -32,6 +32,11 @@ function toApiError(err: unknown): ApiError {
     return new ApiError(413, "too_large", "This document is too large to save.");
   }
   if (type === "entity.parse.failed") return badRequest("The request body is not valid JSON.");
+  // Postgres can't store NUL characters or half of a surrogate pair.
+  const code = (err as { code?: string } | null)?.code;
+  if (code === "22021" || code === "22P05" || code === "22P02") {
+    return badRequest("The text contains characters that can't be saved.");
+  }
   // Express marks other malformed requests, such as a broken address, with a 4xx status.
   const status = (err as { status?: number } | null)?.status;
   if (status && status >= 400 && status < 500) return badRequest("The request could not be read.");

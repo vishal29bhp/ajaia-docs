@@ -31,7 +31,7 @@ const upload = (agent: Agent, name: string, data: Buffer) =>
   agent.post("/api/documents/import").attach("file", data, name);
 
 describe("broken access control", () => {
-  type Attempt = [method: "get" | "patch" | "put" | "delete", path: string, body?: object];
+  type Attempt = [method: "get" | "post" | "patch" | "put" | "delete", path: string, body?: object];
   const attempts: Attempt[] = [
     ["get", ""],
     ["patch", "", { title: "Taken over" }],
@@ -41,6 +41,9 @@ describe("broken access control", () => {
     ["put", "/shares/sam", { role: "editor" }],
     ["put", "/shares/jonas", { role: "editor" }],
     ["delete", "/shares/jonas"],
+    ["get", "/versions"],
+    ["get", "/versions/1"],
+    ["post", "/versions/1/restore"],
   ];
 
   it.each(attempts)("a stranger can't %s the document%s", async (method, path, body) => {
@@ -60,6 +63,22 @@ describe("broken access control", () => {
       [method](mayaDoc + path)
       .send(body)
       .expect(401);
+  });
+
+  it("a stranger and someone signed out can't download the document", async () => {
+    await sam.get(`${mayaDoc}/export?format=md`).expect(404);
+    await request(app).get(`${mayaDoc}/export?format=md`).expect(401);
+  });
+
+  it("a version can't be read through another document", async () => {
+    const own = (await sam.post("/api/documents").send({ title: "Mine" }).expect(201)).body;
+    await maya
+      .patch(mayaDoc)
+      .send({ content: doc("Secret text"), baseVersion: 1 })
+      .expect(200);
+    const { version } = (await maya.get(mayaDoc).expect(200)).body;
+    await sam.get(`/api/documents/${own.id}/versions/${version}`).expect(404);
+    await sam.post(`/api/documents/${own.id}/versions/${version}/restore`).expect(404);
   });
 
   it("extra fields can't change the owner, the version or the id", async () => {
@@ -104,6 +123,33 @@ describe("injection", () => {
       .patch(mayaDoc)
       .send({ title: { toString: "x" } })
       .expect(400);
+  });
+
+  it.each(["\0", "\ud800"])("text the database can't hold is refused, not a crash", async (bad) => {
+    const { status } = await maya.post("/api/documents").send({ title: `a${bad}` });
+    expect([201, 400]).toContain(status);
+    await maya
+      .post("/api/documents")
+      .set("Content-Type", "application/json")
+      .send(JSON.stringify({ content: doc(`a${bad}`) }))
+      .expect(400);
+  });
+
+  it("a title can't add headers to a download, or a folder to its name", async () => {
+    const title = '..\\../x"; filename="evil.exe\r\nSet-Cookie: a=b';
+    const { body } = await maya.post("/api/documents").send({ title }).expect(201);
+    const { headers } = await maya.get(`/api/documents/${body.id}/export?format=md`).expect(200);
+    expect(headers["set-cookie"]).toBeUndefined();
+    expect(headers["content-disposition"]).toBe(
+      'attachment; filename="x ; filename= evil.exe Set-Cookie a=b.md"',
+    );
+  });
+
+  it("HTML typed into a document stays text in a Markdown download", async () => {
+    const content = doc("<img src=x onerror=alert(1)>");
+    const { body } = await maya.post("/api/documents").send({ content }).expect(201);
+    const { text } = await maya.get(`/api/documents/${body.id}/export?format=md`).expect(200);
+    expect(text).toBe("\\<img src=x onerror=alert(1)>\n");
   });
 
   it("a __proto__ payload doesn't reach other objects", async () => {

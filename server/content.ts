@@ -5,7 +5,7 @@ import { ApiError, badRequest } from "./errors.js";
 
 const MAX_CONTENT_BYTES = 3 * 1024 * 1024;
 
-const schema = getSchema(documentExtensions);
+export const schema = getSchema(documentExtensions);
 
 export const emptyContent = (): RichTextNode => ({ type: "doc", content: [{ type: "paragraph" }] });
 
