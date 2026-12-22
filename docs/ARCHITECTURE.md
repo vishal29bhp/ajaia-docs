@@ -1,0 +1,60 @@
+# Architecture note
+
+## What I optimized for
+
+A shared editor has to get two things right before anything else matters: **the right people can open a document, and nobody loses what they typed.** Most of the effort went there. Everything else was kept as small as it could be while still feeling finished.
+
+## Shape
+
+```
+Browser (React + TipTap)  ──JSON──▶  Express API  ──SQL──▶  Postgres
+                                     serves the built frontend too
+```
+
+One TypeScript package and one deployable service. The frontend and API share an origin, so there is no CORS setup and the session cookie stays simple.
+
+| Table | Holds |
+| --- | --- |
+| `users` | Seeded accounts with scrypt password hashes |
+| `sessions` | Hashes of session tokens, with an expiry |
+| `documents` | Owner, title, content as JSON, and a version number |
+| `shares` | One row per document and person, with the role `viewer` or `editor` |
+
+## Decisions
+
+**Content is stored as structured JSON, not HTML.** [`shared/editorSchema.ts`](../shared/editorSchema.ts) defines what a document may contain. The editor renders from it, the importer converts into it, and the server validates every save against it. Unknown nodes and unsafe links are refused, so there is no stored HTML to sanitize and no way for the two sides to disagree.
+
+**Access is decided in the query.** Every read joins `shares` for the signed-in user, so a document they can't see produces no row. They get the same "not found" as for an id that doesn't exist, which avoids revealing that it does. Viewers get a 403 on writes, and only owners can share or delete. The UI hides what someone can't do, but the server is what enforces it.
+
+**Autosave with version checks instead of real-time co-editing.** Each save names the version it was based on, and the database applies it only if that is still current. When two people save at once, the second is told who saved first and can keep their text as a separate copy or load the newer version. Open documents also check for new versions every ten seconds while nothing is unsaved, so taking turns works without reloading. Merging simultaneous edits properly needs CRDTs, a socket server and presence. That would have used the whole timebox and left the basics thin.
+
+**Postgres everywhere, with nothing to install.** Production uses a Postgres server. Local development and tests use PGlite, which is Postgres compiled to WebAssembly, so they run the same SQL. SQLite would have been simpler, but free hosts wipe the disk on restart, and supporting two SQL dialects invites bugs that only appear in production.
+
+**Seeded accounts with real sessions.** Reviewers need to switch between people quickly, so there is no signup. Underneath, sign-in is real: hashed passwords, HTTP-only cookies, server-side sessions and a limit on failed attempts. A company deployment would swap this for single sign-on without touching the sharing code.
+
+**Imports create a new document.** Merging a file into an existing draft raises questions about where it goes and how to undo it. A new document is predictable and can't damage existing work. Anything that couldn't be kept is reported, not dropped silently.
+
+## What I left out, and why
+
+| Left out | Reason |
+| --- | --- |
+| Real-time cursors and merging | High cost. Version checks already prevent lost work |
+| Comments and version history | Useful, but neither is needed to create, import or share |
+| Folders and search | Not needed at demo scale |
+| Images and tables | Each needs storage, editing UI and import rules of its own |
+| Signup and email invitations | Would slow reviewers down and need an email service |
+
+The one stretch item is **viewer and editor roles**, because sharing without a read-only option isn't realistic for a team.
+
+## Known limits
+
+- Titles aren't version-checked. If two people rename at once, the last one wins.
+- The document list isn't paginated.
+- Tables are created at startup. A second schema change would call for a migration tool.
+- Very large Word files are limited by upload size only, not by their unpacked size.
+
+## With another 2 to 4 hours
+
+1. Version history: keep each saved version and let people restore one. The version number is already there.
+2. Export to Markdown and Word, so documents can leave as easily as they arrive.
+3. Presence ("Jonas is editing"), which would prevent most conflicts before they happen.

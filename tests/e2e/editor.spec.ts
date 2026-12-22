@@ -150,6 +150,11 @@ test("a dropped connection is reported and the text is saved once it returns", a
   await content(page).click();
   await page.keyboard.type("Written offline");
   await expect(page.getByText("Not saved. Can't reach the server.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Back to documents" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Leave without saving?");
+  await page.getByRole("button", { name: "Stay here" }).click();
+
   await page.context().setOffline(false);
   await page.getByRole("button", { name: "Retry now" }).click();
   await saved(page);
