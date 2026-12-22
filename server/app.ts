@@ -17,14 +17,26 @@ export function createApp(db: Db, clientDir?: string): Express {
   app.use(
     helmet({
       contentSecurityPolicy: {
-        // ProseMirror positions its cursor helpers with inline styles.
         directives: {
+          // ProseMirror positions its cursor helpers with inline styles.
           "style-src": ["'self'", "'unsafe-inline'"],
+          "font-src": ["'self'"],
+          "img-src": ["'self'"],
           "upgrade-insecure-requests": null,
         },
       },
+      crossOriginEmbedderPolicy: true,
     }),
   );
+  app.use((_req, res, next) => {
+    res.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+    next();
+  });
+  app.use("/api", (_req, res, next) => {
+    // Documents are private, so no browser or proxy may keep a copy of an answer.
+    res.set("Cache-Control", "no-store");
+    next();
+  });
 
   app.get("/api/health", async (_req, res) => {
     await db.query("SELECT 1");

@@ -19,7 +19,7 @@ Every account uses the password `ajaia-demo`. The sign-in page also has one-clic
 
 ## Try it in two minutes
 
-1. Sign in as **Maya**. The table shows who owns each document and what she may do with it. **My documents** and **Shared with me** separate the two.
+1. Sign in as **Maya**. The table shows who owns each document and what you may do with it. **My documents** and **Shared with me** separate the two.
 2. Create a document, rename it in the title bar, and format some text. It saves by itself. Reload to check.
 3. Back in the overview, drop a `.txt`, `.md` or `.docx` file onto the page, or choose **Import or drop a file**.
 4. Open **Share** and add **Sam** as a viewer.

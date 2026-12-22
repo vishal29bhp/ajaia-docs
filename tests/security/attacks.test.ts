@@ -270,8 +270,15 @@ describe("misconfiguration and information leaks", () => {
     expect(headers["content-security-policy"]).toContain("script-src 'self'");
     expect(headers["content-security-policy"]).toContain("frame-ancestors 'self'");
     expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["permissions-policy"]).toContain("camera=()");
+    expect(headers["cross-origin-embedder-policy"]).toBe("require-corp");
     expect(headers["strict-transport-security"]).toBeDefined();
     expect(headers["x-powered-by"]).toBeUndefined();
+  });
+
+  it("private answers are never cached", async () => {
+    const { headers } = await maya.get("/api/documents").expect(200);
+    expect(headers["cache-control"]).toBe("no-store");
   });
 
   it("other sites can't read API responses", async () => {

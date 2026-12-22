@@ -1,2 +1,4 @@
 # ZAP rule id	action	reason
 10055	IGNORE	(CSP allows inline styles, which the editor library needs to position its cursor)
+10049	IGNORE	(Informational. The public page and its assets may be cached. API answers may not, which attacks.test.ts checks)
+10109	IGNORE	(Informational. It only notes that the app uses JavaScript)

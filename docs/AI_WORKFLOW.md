@@ -25,6 +25,7 @@ The assignment was first turned into a structured brief: role, context, task, fo
 | Autosave that waited only once for a save in progress | Changed after review. Two callers could overlap, and the app could leave the page while believing everything was saved |
 | Library list that read every document in full | Changed after the load test. Previews are now stored when a document is saved |
 | Word import that trusted the size written in the file | Changed after the attack tests were planned. A small file could unpack to gigabytes. It is now unpacked against a hard limit |
+| Default security headers | Tightened after the ZAP scan: stricter content rules, no unneeded browser permissions, and no caching of private answers |
 | Sign-in that answered faster for unknown emails | Changed. The timing revealed who has an account |
 | Markdown nested thousands of levels deep | Fixed after an attack test caused a server error. It now gets a clear message |
 | Clicking in a shared document that ended with a list | Fixed. The editor library added an empty line, which was saved and credited to someone who had only come to read |
