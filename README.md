@@ -24,7 +24,7 @@ Every account uses the password `ajaia-demo`. The sign-in page also has one-clic
 3. Choose **Import file** and pick a `.txt`, `.md` or `.docx` file.
 4. Open **Share** and add **Sam** as a viewer.
 5. In a private window, sign in as **Sam**. The document is under "Shared with me" and is read-only.
-6. Change Sam to "Can edit". Within ten seconds Sam's window becomes editable, without a reload.
+6. Change Sam to "Can edit". After about ten seconds Sam's window becomes editable, without a reload.
 
 ## Run it locally
 
