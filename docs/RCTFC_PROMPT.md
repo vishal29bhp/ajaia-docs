@@ -47,7 +47,7 @@ Work in this order: data model and access rules, API with tests, editor UI, all 
 
 ## Constraints
 
-- Scope: no real-time co-editing, comments, version history, folders, search, tables or images. List each cut and the reason for it.
+- Scope: no real-time co-editing, comments, version history, folders, full-text search, tables or images. The library search covers titles and owners only. List each cut and the reason for it.
 - Reviewers must not have to pay for or sign up to anything. Local setup is `npm install` and `npm run dev`, with no database to install.
 - The server is the authority on access. The UI hides what a user cannot do, but never enforces it alone.
 - Do not return raw imported HTML to the browser. Convert it to the editor's own document format and validate that.
