@@ -4,6 +4,7 @@
 
 - **Claude Code (Claude Opus 5.6)** for the code, tests, documentation and browser checks.
 - No AI runs inside the product, and reviewers need no API key.
+- The voice in the walkthrough video is my own. Claude Code drafted the script, recorded the app by driving it in a browser, and edited the video. The recording shows the production build running on test data, with some waiting time cut out.
 
 ## How it was used
 
