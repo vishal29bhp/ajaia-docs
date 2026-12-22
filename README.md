@@ -19,11 +19,11 @@ Every account uses the password `ajaia-demo`. The sign-in page also has one-clic
 
 ## Try it in two minutes
 
-1. Sign in as **Maya**. Her documents and the ones shared with her are listed separately.
+1. Sign in as **Maya**. The table shows who owns each document and what she may do with it. **My documents** and **Shared with me** separate the two.
 2. Create a document, rename it in the title bar, and format some text. It saves by itself. Reload to check.
-3. Choose **Import file** and pick a `.txt`, `.md` or `.docx` file.
+3. Back in the overview, drop a `.txt`, `.md` or `.docx` file onto the page, or choose **Import or drop a file**.
 4. Open **Share** and add **Sam** as a viewer.
-5. In a private window, sign in as **Sam**. The document is under "Shared with me" and is read-only.
+5. In a private window, sign in as **Sam**. The document is under **Shared with me** and is read-only.
 6. Change Sam to "Can edit". After about ten seconds Sam's window becomes editable, without a reload.
 
 ## Run it locally
@@ -48,20 +48,31 @@ To run the production build instead, use `npm run build && npm start` and open <
 ## Test it
 
 ```bash
-npm run typecheck
-npm test                              # API and import tests
-npx playwright install chromium       # once
-npm run test:e2e                      # browser tests against the production build
+npm run build                         # the last three suites test the production build
+npx playwright install chromium       # once, for the browser suite
+npm test                              # all five suites
 ```
 
-`E2E_CHANNEL=chrome npm run test:e2e` uses an installed Chrome instead of downloading one. CI runs everything on each push, and runs the API tests a second time against a real Postgres server. The **Live check** workflow runs the browser tests against a deployed address and deletes the documents it creates.
+| Suite | Command | What it does |
+| --- | --- | --- |
+| Unit | `npm run test:unit` | Content validation, previews, search, dates |
+| Integration | `npm run test:integration` | The real API on a real database, including simultaneous saves and restarts |
+| Penetration | `npm run test:security` | Attempts attacks on the API and passes when they fail |
+| Performance | `npm run test:performance` | 20 busy people at once, checked against time budgets |
+| Browser automation | `npm run test:e2e` | Full journeys in Chrome as different people, plus accessibility |
+
+`E2E_CHANNEL=chrome npm run test:e2e` uses an installed Chrome instead of downloading one.
+
+CI runs every suite on each push. It also repeats the API tests on a Postgres server, audits dependencies and scans the running app with OWASP ZAP. **A commit can't be deployed until all of it passes:** the Render build starts with [`scripts/require-passing-ci.mjs`](scripts/require-passing-ci.mjs), which checks the result on GitHub and stops the build otherwise.
+
+The **Live check** workflow runs the browser tests against a deployed address and deletes the documents it creates.
 
 ## File import
 
 - Supported: `.txt`, `.md` and `.docx`, up to 2 MB. Each file becomes a new document that you own.
 - Kept: headings, bold, italic, underline, strikethrough, lists, quotes, code and web links. Headings below level 3 become plain paragraphs.
 - Not kept: images are left out and tables become plain paragraphs. The app says so after the import.
-- Text files must be UTF-8.
+- Text files must be UTF-8. Very long formatted files (roughly 300 pages) are refused.
 
 ## Deploy it
 
@@ -75,7 +86,8 @@ Render deletes free Postgres databases after 30 days plus a grace period, so a l
 server/   Express API: sign-in, documents, sharing, import, database
 shared/   Types and the document format, used by both sides
 src/      React app
-tests/    API and import tests, and browser tests in tests/e2e
+tests/    One folder for each test suite
+scripts/  The check that blocks untested deploys
 docs/     Architecture note, AI workflow note, project brief, screenshots
 ```
 

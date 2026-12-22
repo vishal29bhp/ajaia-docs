@@ -4,8 +4,12 @@ import { ArrowLeft, Eye, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { documentExtensions } from "../shared/editorSchema";
 import { type DocumentDetail, MAX_TITLE_LENGTH, type RichTextNode } from "../shared/types";
+import { AccessBadge } from "./AccessBadge";
 import { api, errorMessage } from "./api";
+import { Avatar } from "./Avatar";
 import { Dialog } from "./Dialog";
+import { Logo } from "./Logo";
+import { Outline } from "./Outline";
 import { documentPath, navigate } from "./router";
 import { ShareDialog } from "./ShareDialog";
 import { Toolbar } from "./Toolbar";
@@ -92,71 +96,85 @@ function DocumentEditor({ initial, importWarnings }: EditorProps) {
   }
 
   return (
-    <div className="editor-screen">
-      <header className="editor-bar">
-        <button className="icon-button" aria-label="Back to documents" title="Back to documents" onClick={() => void leave()}>
-          <ArrowLeft size={20} />
+    <div className="frame">
+      <aside className="sidebar">
+        <Logo />
+        <button className="nav-item" onClick={() => void leave()}>
+          <ArrowLeft size={17} />
+          Back to documents
         </button>
-        <TitleField title={meta.title} readOnly={!canEdit || blocked} onRename={rename} />
-        {canEdit && <SaveStatus state={state} onRetry={() => void flush()} />}
-        {meta.access === "owner" ? (
-          <button className="button primary" onClick={() => setSharing(true)}>
-            <Users size={16} /> Share{meta.sharedWith > 0 && ` (${meta.sharedWith})`}
-          </button>
-        ) : (
-          <span className="badge">
-            Shared by {meta.owner.name} · {canEdit ? "Can edit" : "View only"}
+        <Outline editor={editor} />
+        <div className="account">
+          <Avatar user={meta.owner} />
+          <span className="account-text">
+            <strong>{meta.owner.name}</strong>
+            <span className="muted small">Owner</span>
           </span>
-        )}
-      </header>
+        </div>
+      </aside>
 
-      {canEdit ? (
-        <Toolbar editor={editor} />
-      ) : (
-        <p className="view-only">
-          <Eye size={16} /> You can read this document. Ask {meta.owner.name} if you need to edit it.
-        </p>
-      )}
-
-      {state.status === "blocked" && (
-        <div className="banner" role="alert">
-          <p>
-            <strong>{state.message}</strong>{" "}
-            {state.reason === "conflict"
-              ? "Your latest changes aren't saved here. Keep them as a separate document, or drop them and load the newer version."
-              : "You can keep the text on this page as a document of your own."}
-          </p>
-          <button className="button primary" onClick={() => void keepAsCopy()}>
-            Keep mine as a copy
-          </button>
-          {state.reason === "conflict" && (
-            <button className="button" onClick={() => void attempt(loadLatest)}>
-              Load newer version
+      <main className="panel">
+        <header className="panel-header">
+          <TitleField title={meta.title} readOnly={!canEdit || blocked} onRename={rename} />
+          {canEdit && <SaveStatus state={state} onRetry={() => void flush()} />}
+          {meta.access === "owner" ? (
+            <button className="button primary" onClick={() => setSharing(true)}>
+              <Users size={16} /> Share{meta.sharedWith > 0 && ` (${meta.sharedWith})`}
             </button>
+          ) : (
+            <AccessBadge access={meta.access} />
           )}
-        </div>
-      )}
-      {actionError && (
-        <div className="banner" role="alert">
-          <p>{actionError}</p>
-          <button className="button" onClick={() => setActionError(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
-      {warnings.length > 0 && (
-        <div className="banner" role="status">
-          <p>
-            <strong>Imported.</strong> {warnings.join(" ")}
-          </p>
-          <button className="button" onClick={() => setWarnings([])}>
-            Dismiss
-          </button>
-        </div>
-      )}
+        </header>
 
-      <main className="desk">
-        <EditorContent editor={editor} />
+        {canEdit ? (
+          <Toolbar editor={editor} />
+        ) : (
+          <p className="view-only">
+            <Eye size={16} /> You can read this document. Ask {meta.owner.name} if you need to edit
+            it.
+          </p>
+        )}
+
+        {state.status === "blocked" && (
+          <div className="banner" role="alert">
+            <p>
+              <strong>{state.message}</strong>{" "}
+              {state.reason === "conflict"
+                ? "Your latest changes aren't saved here. Keep them as a separate document, or drop them and load the newer version."
+                : "You can keep the text on this page as a document of your own."}
+            </p>
+            <button className="button primary" onClick={() => void keepAsCopy()}>
+              Keep mine as a copy
+            </button>
+            {state.reason === "conflict" && (
+              <button className="button" onClick={() => void attempt(loadLatest)}>
+                Load newer version
+              </button>
+            )}
+          </div>
+        )}
+        {actionError && (
+          <div className="banner" role="alert">
+            <p>{actionError}</p>
+            <button className="button" onClick={() => setActionError(null)}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        {warnings.length > 0 && (
+          <div className="banner" role="status">
+            <p>
+              <strong>Imported.</strong> {warnings.join(" ")}
+            </p>
+            <button className="button" onClick={() => setWarnings([])}>
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        <div className="desk">
+          <EditorContent editor={editor} />
+        </div>
       </main>
 
       {sharing && (
@@ -198,19 +216,22 @@ function TitleField(props: {
 
   if (props.readOnly) return <h1 className="title-field">{props.title}</h1>;
   return (
-    <input
-      className="title-field"
-      aria-label="Document title"
-      maxLength={MAX_TITLE_LENGTH}
-      value={draft ?? props.title}
-      onFocus={(event) => event.target.select()}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => void commit()}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-        if (event.key === "Escape") setDraft(null);
-      }}
-    />
+    <>
+      <h1 className="visually-hidden">{props.title}</h1>
+      <input
+        className="title-field"
+        aria-label="Document title"
+        maxLength={MAX_TITLE_LENGTH}
+        value={draft ?? props.title}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => void commit()}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key === "Escape") setDraft(null);
+        }}
+      />
+    </>
   );
 }
 

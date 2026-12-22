@@ -39,6 +39,8 @@ const SCHEMA = [
     PRIMARY KEY (document_id, user_id)
   )`,
   `CREATE INDEX IF NOT EXISTS shares_user ON shares(user_id)`,
+  // Added after the first release. Null until fillMissingPreviews has run.
+  `ALTER TABLE documents ADD COLUMN IF NOT EXISTS preview jsonb`,
 ];
 
 /**
@@ -48,7 +50,9 @@ const SCHEMA = [
  *
  * `dataDir` is where PGlite keeps its files. Leave it out for an in-memory database.
  */
-export async function openDb(options: { databaseUrl?: string; dataDir?: string } = {}): Promise<Db> {
+export async function openDb(
+  options: { databaseUrl?: string; dataDir?: string } = {},
+): Promise<Db> {
   let db: Db;
   if (options.databaseUrl) {
     const pool = new pg.Pool({ connectionString: options.databaseUrl, max: 5 });

@@ -37,6 +37,16 @@ export interface DocumentSummary {
   updatedBy: string;
 }
 
+export interface PreviewLine {
+  kind: "heading" | "text" | "item";
+  text: string;
+}
+
+/** A document as shown in the library. */
+export interface DocumentListItem extends DocumentSummary {
+  preview: PreviewLine[];
+}
+
 export interface DocumentDetail extends DocumentSummary {
   content: RichTextNode;
   /** Increases with every content save. Sent back on save to detect conflicts. */

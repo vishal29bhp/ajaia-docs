@@ -18,7 +18,10 @@ export function createApp(db: Db, clientDir?: string): Express {
     helmet({
       contentSecurityPolicy: {
         // ProseMirror positions its cursor helpers with inline styles.
-        directives: { "style-src": ["'self'", "'unsafe-inline'"], "upgrade-insecure-requests": null },
+        directives: {
+          "style-src": ["'self'", "'unsafe-inline'"],
+          "upgrade-insecure-requests": null,
+        },
       },
     }),
   );
@@ -38,7 +41,10 @@ export function createApp(db: Db, clientDir?: string): Express {
   });
 
   if (clientDir && existsSync(clientDir)) {
-    app.use("/assets", express.static(join(clientDir, "assets"), { immutable: true, maxAge: "1y" }));
+    app.use(
+      "/assets",
+      express.static(join(clientDir, "assets"), { immutable: true, maxAge: "1y" }),
+    );
     app.use(express.static(clientDir));
     app.get("/{*path}", (_req, res) => res.sendFile(join(clientDir, "index.html")));
   }

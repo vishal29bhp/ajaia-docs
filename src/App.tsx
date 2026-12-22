@@ -6,7 +6,10 @@ import { Library } from "./Library";
 import { documentPath, navigate, useDocumentId } from "./router";
 import { SignIn } from "./SignIn";
 
-type Session = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; user: User | null };
+type Session =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; user: User | null };
 
 export function App() {
   const documentId = useDocumentId();

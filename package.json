@@ -11,8 +11,13 @@
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node dist/server/server/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test": "npm run test:unit && npm run test:integration && npm run test:security && npm run test:performance && npm run test:e2e",
+    "test:e2e": "playwright test",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:security": "vitest run tests/security",
+    "test:performance": "tsx tests/performance/load.ts",
+    "deploy:check": "node scripts/require-passing-ci.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -31,7 +36,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@axe-core/playwright": "^4.14.1",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@fontsource-variable/source-serif-4": "^5.3.2",
     "@playwright/test": "^1.66.1",
     "@tiptap/extensions": "^3.35.3",

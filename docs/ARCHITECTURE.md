@@ -32,6 +32,10 @@ One TypeScript package and one deployable service. The frontend and API share an
 
 **Seeded accounts with real sessions.** Reviewers need to switch between people quickly, so there is no signup. Underneath, sign-in is real: hashed passwords, HTTP-only cookies, server-side sessions and a limit on failed attempts. A company deployment would swap this for single sign-on without touching the sharing code.
 
+**Untested code can't be deployed.** The Render build first asks GitHub whether every test suite passed for that exact commit, and stops if not. The check lives in the repository, needs no secret, and also covers deploys started by hand.
+
+**Previews are stored, not computed.** The library shows a miniature of each document. The first version read every document's content to draw it, and the load test showed the list slowing down. The preview is now saved next to the content.
+
 **Imports create a new document.** Merging a file into an existing draft raises questions about where it goes and how to undo it. A new document is predictable and can't damage existing work. Anything that couldn't be kept is reported, not dropped silently.
 
 ## What I left out, and why
@@ -40,7 +44,7 @@ One TypeScript package and one deployable service. The frontend and API share an
 | --- | --- |
 | Real-time cursors and merging | High cost. Version checks already prevent lost work |
 | Comments and version history | Useful, but neither is needed to create, import or share |
-| Folders and search | Not needed at demo scale |
+| Folders and full-text search | The library filters by title and owner, which is enough at demo scale |
 | Images and tables | Each needs storage, editing UI and import rules of its own |
 | Signup and email invitations | Would slow reviewers down and need an email service |
 
@@ -51,7 +55,8 @@ The one stretch item is **viewer and editor roles**, because sharing without a r
 - Titles aren't version-checked. If two people rename at once, the last one wins.
 - The document list isn't paginated.
 - Tables are created at startup. A second schema change would call for a migration tool.
-- Very large Word files are limited by upload size only, not by their unpacked size.
+- Converting a long formatted file occupies the server: about three seconds for 300 KB of Markdown. The size is capped, and a background worker would be the next step.
+- The attack tests and the ZAP scan are automated. They don't replace a review by a security specialist.
 
 ## With another 2 to 4 hours
 

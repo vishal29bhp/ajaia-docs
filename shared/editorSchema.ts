@@ -11,6 +11,9 @@ export const SAFE_LINK = /^(https?:|mailto:)/i;
 export const documentExtensions: Extensions = [
   StarterKit.configure({
     heading: { levels: [1, 2, 3] },
+    // Adds a paragraph after a closing list as soon as someone clicks in the document,
+    // which would save a change, and credit it to them, when they only came to read.
+    trailingNode: false,
     link: {
       openOnClick: false,
       defaultProtocol: "https",

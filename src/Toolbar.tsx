@@ -68,7 +68,10 @@ export function Toolbar({ editor }: { editor: Editor }) {
         onChange={(event) => {
           const level = Number(event.target.value);
           if (level === 0) chain().setParagraph().run();
-          else chain().setHeading({ level: level as 1 | 2 | 3 }).run();
+          else
+            chain()
+              .setHeading({ level: level as 1 | 2 | 3 })
+              .run();
         }}
       >
         <option value={0}>Normal text</option>

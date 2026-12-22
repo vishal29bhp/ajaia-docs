@@ -23,13 +23,20 @@ The assignment was first turned into a structured brief: role, context, task, fo
 | SQLite, the usual quick choice | Rejected. Free hosts wipe local files on restart, which would break the persistence requirement in the deployed app |
 | Sending imported files to the browser as HTML | Rejected. Imports are converted to the editor's own format and validated on the server |
 | Autosave that waited only once for a save in progress | Changed after review. Two callers could overlap, and the app could leave the page while believing everything was saved |
+| Library list that read every document in full | Changed after the load test. Previews are now stored when a document is saved |
+| Word import that trusted the size written in the file | Changed after the attack tests were planned. A small file could unpack to gigabytes. It is now unpacked against a hard limit |
+| Sign-in that answered faster for unknown emails | Changed. The timing revealed who has an account |
+| Markdown nested thousands of levels deep | Fixed after an attack test caused a server error. It now gets a clear message |
+| Clicking in a shared document that ended with a list | Fixed. The editor library added an empty line, which was saved and credited to someone who had only come to read |
+| A load test with no pauses between actions | Corrected. It measured a flood of requests, not people. Pauses were added, and the budgets stayed the same |
 | Leaving a document right after a save conflict | Changed after review. It dropped the unsaved text without asking. It now asks first |
 
 ## How it was checked
 
+- **Before every deploy:** five suites (unit, integration, penetration, performance and browser automation) must pass, or the build stops.
 - **Access and data rules:** API tests cover owner, editor, viewer and stranger, revoked access, and two simultaneous saves of which exactly one may win. They run against PGlite and a real Postgres server.
 - **Imports:** tests use real Markdown, Word and text input, plus embedded scripts, damaged files and files with the wrong extension.
-- **User experience:** browser tests drive the production build with separate signed-in people. Screens were also reviewed at desktop and phone widths.
+- **User experience:** browser tests drive the production build with separate signed-in people. Every screen gets an automated accessibility check, and was reviewed at desktop and phone widths.
 - **Types:** strict TypeScript across the API boundary, checked in CI on every push.
 
 What tests can't show is whether the editor feels good to write in. That needs a person using it.

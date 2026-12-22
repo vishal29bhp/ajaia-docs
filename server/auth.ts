@@ -26,6 +26,8 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+const decoyHash = hashPassword(randomBytes(16).toString("hex"));
+
 /** Only a hash of the token is stored, so a leaked database does not leak live sessions. */
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -85,7 +87,9 @@ export function authRouter(db: Db): Router {
       [email],
     );
     const user = rows[0];
-    if (!user || !(await verifyPassword(password, user.password_hash))) {
+    // Unknown emails cost the same work, so response time doesn't reveal who has an account.
+    const matches = await verifyPassword(password, user?.password_hash ?? (await decoyHash));
+    if (!user || !matches) {
       throw new ApiError(401, "bad_credentials", "That email and password don't match.");
     }
 

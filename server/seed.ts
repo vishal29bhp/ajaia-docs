@@ -4,6 +4,7 @@ import { DEMO_PASSWORD, DEMO_USERS } from "../shared/demo.js";
 import { hashPassword } from "./auth.js";
 import { parseContent } from "./content.js";
 import type { Db } from "./db.js";
+import { buildPreview } from "./preview.js";
 
 const text = (value: string, ...marks: string[]): RichTextNode => ({
   type: "text",
@@ -86,8 +87,15 @@ export async function seed(db: Db): Promise<void> {
     const id = randomUUID();
     const content = parseContent({ type: "doc", content: sample.content });
     await db.query(
-      "INSERT INTO documents (id, owner_id, title, content, updated_by) VALUES ($1, $2, $3, $4, $2)",
-      [id, sample.owner, sample.title, JSON.stringify(content)],
+      `INSERT INTO documents (id, owner_id, title, content, preview, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $2)`,
+      [
+        id,
+        sample.owner,
+        sample.title,
+        JSON.stringify(content),
+        JSON.stringify(buildPreview(content)),
+      ],
     );
     for (const [userId, role] of Object.entries(sample.shares)) {
       await db.query("INSERT INTO shares (document_id, user_id, role) VALUES ($1, $2, $3)", [

@@ -5,10 +5,12 @@ import { z } from "zod";
 import {
   type Access,
   type DocumentDetail,
+  type DocumentListItem,
   type DocumentSummary,
   type ImportResult,
   MAX_IMPORT_BYTES,
   MAX_TITLE_LENGTH,
+  type PreviewLine,
   type RichTextNode,
   type Share,
   type User,
@@ -18,6 +20,7 @@ import { emptyContent, parseContent } from "./content.js";
 import type { Db } from "./db.js";
 import { ApiError, badRequest, forbidden, notFound } from "./errors.js";
 import { importFile } from "./importFile.js";
+import { buildPreview } from "./preview.js";
 
 interface SummaryRow {
   id: string;
@@ -122,8 +125,9 @@ export function documentsRouter(db: Db): Router {
   async function create(user: User, title: string, content: RichTextNode): Promise<DocumentDetail> {
     const id = randomUUID();
     await db.query(
-      "INSERT INTO documents (id, owner_id, title, content, updated_by) VALUES ($1, $2, $3, $4, $2)",
-      [id, user.id, title, JSON.stringify(content)],
+      `INSERT INTO documents (id, owner_id, title, content, preview, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $2)`,
+      [id, user.id, title, JSON.stringify(content), JSON.stringify(buildPreview(content))],
     );
     return load(id, user);
   }
@@ -139,11 +143,15 @@ export function documentsRouter(db: Db): Router {
   }
 
   router.get("/", async (_req, res) => {
-    const { rows } = await db.query<SummaryRow>(
-      `SELECT ${summaryColumns} ${accessibleDocuments} ORDER BY d.updated_at DESC`,
+    const { rows } = await db.query<SummaryRow & { preview: PreviewLine[] | null }>(
+      `SELECT ${summaryColumns}, d.preview ${accessibleDocuments} ORDER BY d.updated_at DESC`,
       [currentUser(res).id],
     );
-    res.json(rows.map(toSummary));
+    const body: DocumentListItem[] = rows.map((row) => ({
+      ...toSummary(row),
+      preview: row.preview ?? [],
+    }));
+    res.json(body);
   });
 
   router.post("/", async (req, res) => {
@@ -176,22 +184,31 @@ export function documentsRouter(db: Db): Router {
   router.patch("/:id", async (req, res) => {
     const user = currentUser(res);
     const document = await load(req.params.id, user);
-    if (document.access === "viewer") throw forbidden("You have view-only access to this document.");
+    if (document.access === "viewer")
+      throw forbidden("You have view-only access to this document.");
 
     const body = updateSchema.parse(req.body);
-    const content = body.content === undefined ? null : JSON.stringify(parseContent(body.content));
+    const content = body.content === undefined ? null : parseContent(body.content);
 
     // The version check is part of the write, so of two saves made at once only one wins.
     const { rows } = await db.query(
       `UPDATE documents
           SET title      = COALESCE($2, title),
               content    = COALESCE($3::jsonb, content),
+              preview    = COALESCE($6::jsonb, preview),
               version    = version + CASE WHEN $3::jsonb IS NULL THEN 0 ELSE 1 END,
               updated_at = now(),
               updated_by = $4
         WHERE id = $1 AND ($3::jsonb IS NULL OR version = $5)
         RETURNING id`,
-      [document.id, body.title ?? null, content, user.id, body.baseVersion ?? null],
+      [
+        document.id,
+        body.title ?? null,
+        content && JSON.stringify(content),
+        user.id,
+        body.baseVersion ?? null,
+        content && JSON.stringify(buildPreview(content)),
+      ],
     );
     if (!rows[0]) {
       const latest = await load(document.id, user);

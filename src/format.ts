@@ -7,5 +7,9 @@ export function formatWhen(iso: string, now = Date.now()): string {
   if (minutes < 60) return relative.format(-minutes, "minute");
   if (minutes < 24 * 60) return relative.format(-Math.round(minutes / 60), "hour");
   if (minutes < 7 * 24 * 60) return relative.format(-Math.round(minutes / 1440), "day");
-  return new Date(iso).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }

@@ -12,7 +12,8 @@ The first visit can take about a minute, because the free hosting plan sleeps wh
 | Item | Where |
 | --- | --- |
 | Source code | `server/`, `shared/`, `src/` |
-| Automated tests | `tests/`, run by `.github/workflows/ci.yml` |
+| Unit, integration, penetration, performance and browser tests | `tests/`, run by `.github/workflows/ci.yml` |
+| Check that blocks untested deploys | `scripts/require-passing-ci.mjs` |
 | Setup and run instructions | `README.md` |
 | Architecture note | `docs/ARCHITECTURE.md` |
 | AI workflow note | `docs/AI_WORKFLOW.md` |
@@ -27,7 +28,8 @@ The first visit can take about a minute, because the free hosting plan sleeps wh
 - Bold, italic, underline, strikethrough, three heading levels, bulleted and numbered lists, quotes, undo and redo
 - Import `.txt`, `.md` and `.docx` files up to 2 MB as new documents
 - Share with a teammate as editor or viewer, change their role, or remove them
-- Separate "Owned by me" and "Shared with me" lists
+- A library with recent documents, search, and separate "My documents" and "Shared with me" views
+- An outline of the open document's headings
 - Documents, formatting and shares survive refreshes and restarts
 - Warnings instead of lost text when two people save at once or the connection drops
 

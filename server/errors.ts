@@ -32,6 +32,9 @@ function toApiError(err: unknown): ApiError {
     return new ApiError(413, "too_large", "This document is too large to save.");
   }
   if (type === "entity.parse.failed") return badRequest("The request body is not valid JSON.");
+  // Express marks other malformed requests, such as a broken address, with a 4xx status.
+  const status = (err as { status?: number } | null)?.status;
+  if (status && status >= 400 && status < 500) return badRequest("The request could not be read.");
 
   console.error(err);
   return new ApiError(500, "internal", "Something went wrong on our side. Please try again.");

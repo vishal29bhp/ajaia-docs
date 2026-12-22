@@ -1,7 +1,7 @@
 import type {
   ApiErrorBody,
   DocumentDetail,
-  DocumentSummary,
+  DocumentListItem,
   ImportResult,
   RichTextNode,
   Share,
@@ -51,7 +51,7 @@ export const api = {
   signOut: () => request<void>("POST", "/auth/logout"),
   users: () => request<User[]>("GET", "/users"),
 
-  listDocuments: () => request<DocumentSummary[]>("GET", "/documents"),
+  listDocuments: () => request<DocumentListItem[]>("GET", "/documents"),
   getDocument: (id: string) => request<DocumentDetail>("GET", `/documents/${id}`),
   createDocument: (input: { title?: string; content?: RichTextNode } = {}) =>
     request<DocumentDetail>("POST", "/documents", input),

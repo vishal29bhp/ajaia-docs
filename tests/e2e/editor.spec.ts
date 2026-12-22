@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 /** Documents created during a test, deleted afterwards so a live site isn't left cluttered. */
@@ -17,7 +18,7 @@ async function signIn(browser: Browser, name: string): Promise<Page> {
   });
   await page.goto("/");
   await page.getByRole("button", { name }).click();
-  await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   return page;
 }
 
@@ -76,7 +77,7 @@ test("text typed just before leaving is saved", async ({ browser }) => {
   await content(page).click();
   await page.keyboard.type("Last words");
   await page.getByRole("button", { name: "Back to documents" }).click();
-  await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await page.goto(url);
   await expect(content(page)).toHaveText("Last words");
 });
@@ -112,9 +113,9 @@ test("sharing gives access, limits viewers, and can be taken back", async ({ bro
 
   await share(maya, "Sam Okafor", "Can view");
   await sam.goto("/");
-  await expect(
-    sam.getByRole("region", { name: "Shared with me" }).getByRole("link", { name: /Team brief/ }),
-  ).toContainText("View only");
+  await sam.getByRole("navigation").getByRole("button", { name: "Shared with me" }).click();
+  await expect(sam.getByRole("row", { name: /Team brief/ })).toContainText("Maya Chen");
+  await expect(sam.getByRole("row", { name: /Team brief/ })).toContainText("View only");
   await sam.goto(url);
   await expect(content(sam)).toHaveAttribute("contenteditable", "false");
   await expect(sam.getByRole("toolbar")).toHaveCount(0);
@@ -156,7 +157,9 @@ test("two people saving at once never lose either version", async ({ browser }) 
   await expect(content(jonas)).toHaveText("Maya's paragraph");
 });
 
-test("a dropped connection is reported and the text is saved once it returns", async ({ browser }) => {
+test("a dropped connection is reported and the text is saved once it returns", async ({
+  browser,
+}) => {
   const page = await signIn(browser, "Maya Chen");
   await newDocument(page, "Offline check");
   await page.context().setOffline(true);
@@ -173,4 +176,94 @@ test("a dropped connection is reported and the text is saved once it returns", a
   await saved(page);
   await page.reload();
   await expect(content(page)).toHaveText("Written offline");
+});
+
+test("reading a shared document doesn't mark it as edited", async ({ browser }) => {
+  const maya = await signIn(browser, "Maya Chen");
+  const url = await newDocument(maya, "Read me");
+  await content(maya).click();
+  await maya.getByRole("button", { name: "Bulleted list" }).click();
+  await maya.keyboard.type("Ends with a list");
+  await saved(maya);
+  await share(maya, "Jonas Weber", "Can edit");
+
+  const jonas = await signIn(browser, "Jonas Weber");
+  let saves = 0;
+  jonas.on("request", (request) => {
+    if (request.method() === "PATCH") saves++;
+  });
+  await jonas.goto(url);
+  await content(jonas).getByText("Ends with a list").click();
+  await jonas.waitForTimeout(1500); // Longer than the autosave delay.
+  expect(saves).toBe(0);
+});
+
+test("an open document becomes editable when access is upgraded", async ({ browser }) => {
+  const maya = await signIn(browser, "Maya Chen");
+  const url = await newDocument(maya, "Upgrade");
+  await share(maya, "Priya Nair", "Can view");
+  const priya = await signIn(browser, "Priya Nair");
+  await priya.goto(url);
+  await expect(content(priya)).toHaveAttribute("contenteditable", "false");
+
+  await maya.getByRole("button", { name: "Share" }).click();
+  await maya.getByLabel("Access for Priya Nair").selectOption("Can edit");
+  await expect(content(priya)).toHaveAttribute("contenteditable", "true", { timeout: 15_000 });
+  await expect(priya.getByRole("toolbar")).toBeVisible();
+});
+
+test("search and views narrow the list, and delete asks first", async ({ browser }) => {
+  const page = await signIn(browser, "Maya Chen");
+  await newDocument(page, "Zebra budget");
+  await page.getByRole("button", { name: "Back to documents" }).click();
+
+  await page.getByLabel("Search documents").fill("zebra");
+  await expect(page.getByRole("row")).toHaveCount(2); // The heading row and one match.
+  await page.getByLabel("Search documents").fill("no such document");
+  await expect(page.getByText("Nothing matches")).toBeVisible();
+
+  await page.getByLabel("Search documents").fill("");
+  await page.getByRole("navigation").getByRole("button", { name: "Shared with me" }).click();
+  await expect(page.getByRole("row", { name: /Zebra budget/ })).toHaveCount(0);
+  await page.getByRole("navigation").getByRole("button", { name: "My documents" }).click();
+  await page.getByRole("button", { name: "Delete Zebra budget" }).click();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await expect(page.getByRole("row", { name: /Zebra budget/ })).toBeVisible();
+  await page.getByRole("button", { name: "Delete Zebra budget" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("row", { name: /Zebra budget/ })).toHaveCount(0);
+});
+
+test("a dropped file is imported", async ({ browser }) => {
+  const page = await signIn(browser, "Maya Chen");
+  const transfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["Dropped text"], "Dropped.txt", { type: "text/plain" }));
+    return data;
+  });
+  await page
+    .getByRole("button", { name: "Import or drop a file" })
+    .dispatchEvent("drop", { dataTransfer: transfer });
+  await expect(page.getByLabel("Document title")).toHaveValue("Dropped");
+  await expect(content(page)).toHaveText("Dropped text");
+});
+
+test("every screen passes an automated accessibility check", async ({ browser }) => {
+  const check = async (page: Page) => {
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+  };
+  const signedOut = await (await browser.newContext()).newPage();
+  await signedOut.goto("/");
+  await expect(signedOut.getByRole("button", { name: "Maya Chen" })).toBeVisible();
+  await check(signedOut);
+
+  const page = await signIn(browser, "Maya Chen");
+  await expect(page.getByRole("table")).toBeVisible();
+  await check(page);
+  await newDocument(page, "Accessible");
+  await check(page);
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect(page.getByText("People with access")).toBeVisible();
+  await check(page);
 });

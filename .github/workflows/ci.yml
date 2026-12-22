@@ -1,14 +1,21 @@
 name: CI
+# Every suite must pass before "Ready to deploy" succeeds, and Render refuses to build a
+# commit without it (see scripts/require-passing-ci.mjs).
 on:
   push:
     branches: [main]
   pull_request:
 permissions:
   contents: read
+
+env:
+  POSTGRES_URL: postgres://postgres:postgres@localhost:5432/postgres
+
 jobs:
-  check:
+  unit-and-integration:
+    name: Unit and integration tests
     runs-on: ubuntu-latest
-    services:
+    services: &postgres
       postgres:
         image: postgres:18
         env:
@@ -19,16 +26,68 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+        with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
-      - name: API tests against Postgres
-        run: npx vitest run tests/api.test.ts
+      - run: npm run test:unit
+      - run: npm run test:integration
+      - name: API tests again, on a real Postgres server
+        run: npx vitest run tests/integration/api.test.ts
         env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          TEST_DATABASE_URL: ${{ env.POSTGRES_URL }}
+
+  security:
+    name: Penetration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - name: Attack tests
+        run: npm run test:security
+      - name: Known vulnerabilities in dependencies
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Start the app
+        run: |
+          npm start &
+          curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 http://localhost:3001/api/health
+      - name: OWASP ZAP scan of the running app
+        run: >-
+          docker run --rm --network host --user root
+          -v "$PWD/tests/security:/zap/wrk:ro" ghcr.io/zaproxy/zaproxy:stable
+          zap-baseline.py -t http://localhost:3001 -c zap-rules.tsv -j
+
+  performance:
+    name: Performance tests
+    runs-on: ubuntu-latest
+    services: *postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:performance
+        env:
+          TEST_DATABASE_URL: ${{ env.POSTGRES_URL }}
+
+  browser:
+    name: Browser automation tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
       - run: npm run test:e2e
         env:
           E2E_CHANNEL: chrome
+
+  ready:
+    name: Ready to deploy
+    needs: [unit-and-integration, security, performance, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Every suite passed."

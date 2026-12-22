@@ -1,7 +1,7 @@
-import { FilePlus, FileUp, Trash2 } from "lucide-react";
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { FileUser, LayoutGrid, LogOut, type LucideIcon, Search, Users } from "lucide-react";
+import { type DragEvent, useEffect, useRef, useState } from "react";
 import {
-  type DocumentSummary,
+  type DocumentListItem,
   IMPORT_EXTENSIONS,
   type ImportResult,
   MAX_IMPORT_BYTES,
@@ -9,8 +9,12 @@ import {
 } from "../shared/types";
 import { api, errorMessage } from "./api";
 import { Avatar } from "./Avatar";
-import { Dialog } from "./Dialog";
-import { formatWhen } from "./format";
+import { DeleteDialog } from "./DeleteDialog";
+import { documentsInView, type LibraryView, searchDocuments } from "./documentList";
+import { DocumentTable } from "./DocumentTable";
+import { FolderArt } from "./FolderArt";
+import { Logo } from "./Logo";
+import { RecentDocuments } from "./RecentDocuments";
 import { documentPath, navigate } from "./router";
 
 interface Props {
@@ -19,11 +23,37 @@ interface Props {
   onSignedOut: () => void;
 }
 
+const VIEWS: { id: LibraryView; label: string; Icon: LucideIcon; empty: string }[] = [
+  {
+    id: "all",
+    label: "Overview",
+    Icon: LayoutGrid,
+    empty: "No documents yet. Start a new one or import a file.",
+  },
+  {
+    id: "owned",
+    label: "My documents",
+    Icon: FileUser,
+    empty: "You haven't created anything yet. Start a new document from the overview.",
+  },
+  {
+    id: "shared",
+    label: "Shared with me",
+    Icon: Users,
+    empty: "Nothing has been shared with you yet.",
+  },
+];
+
+const RECENT_COUNT = 4;
+
 export function Library({ user, onImported, onSignedOut }: Props) {
-  const [documents, setDocuments] = useState<DocumentSummary[] | null>(null);
+  const [documents, setDocuments] = useState<DocumentListItem[] | null>(null);
+  const [viewId, setViewId] = useState<LibraryView>("all");
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<"create" | "import" | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<DocumentSummary | null>(null);
+  const [deleting, setDeleting] = useState<DocumentListItem | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -50,10 +80,8 @@ export function Library({ user, onImported, onSignedOut }: Props) {
   const create = () =>
     run("create", async () => navigate(documentPath((await api.createDocument()).id)));
 
-  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = ""; // So choosing the same file again still fires a change.
-    if (!file) return;
+  function importFile(file: File | undefined) {
+    if (!file || busy) return;
     if (file.size > MAX_IMPORT_BYTES) {
       setError(`${file.name} is larger than the 2 MB limit.`);
       return;
@@ -70,74 +98,148 @@ export function Library({ user, onImported, onSignedOut }: Props) {
     }
   }
 
-  const owned = documents?.filter((d) => d.access === "owner") ?? [];
-  const shared = documents?.filter((d) => d.access !== "owner") ?? [];
+  const view = VIEWS.find(({ id }) => id === viewId) ?? VIEWS[0]!;
+  const searching = query.trim() !== "";
+  const listed = searchDocuments(documentsInView(documents ?? [], viewId), query);
+  const showOverview = viewId === "all" && !searching;
+  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
 
   return (
-    <>
-      <header className="library-bar">
-        <span className="brand">Ajaia Docs</span>
-        <span className="account">
-          <Avatar user={user} />
-          <span className="account-name">{user.name}</span>
-          <button className="button quiet" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </span>
-      </header>
-
-      <main className="library">
-        <div className="library-actions">
-          <h1>Documents</h1>
-          <div className="import">
+    <div
+      className="frame"
+      onDragOver={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDragging(false);
+        importFile(event.dataTransfer.files[0]);
+      }}
+    >
+      <aside className="sidebar">
+        <Logo />
+        <label className="search">
+          <Search size={17} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search documents"
+            placeholder="Search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <nav aria-label="Library">
+          {VIEWS.map(({ id, label, Icon }) => (
             <button
-              className="button"
-              disabled={busy !== null}
-              aria-describedby="import-hint"
-              onClick={() => fileInput.current?.click()}
+              key={id}
+              className="nav-item"
+              aria-current={viewId === id ? "page" : undefined}
+              onClick={() => setViewId(id)}
             >
-              <FileUp size={16} /> {busy === "import" ? "Importing…" : "Import file"}
+              <Icon size={17} />
+              {label}
+              {documents && <span className="count">{documentsInView(documents, id).length}</span>}
             </button>
-            <input
-              ref={fileInput}
-              type="file"
-              hidden
-              aria-label="File to import"
-              accept={IMPORT_EXTENSIONS.join(",")}
-              onChange={chooseFile}
-            />
-            <button className="button primary" disabled={busy !== null} onClick={() => void create()}>
-              <FilePlus size={16} /> New document
-            </button>
-          </div>
-          <p id="import-hint" className="muted small">
-            Import .txt, .md or .docx, up to 2 MB. Each file becomes a new document.
-          </p>
+          ))}
+        </nav>
+        <div className="account">
+          <Avatar user={user} />
+          <span className="account-text">
+            <strong>{user.name}</strong>
+            <span className="muted small">{user.email}</span>
+          </span>
+          <button
+            className="icon-button"
+            aria-label="Sign out"
+            title="Sign out"
+            onClick={() => void signOut()}
+          >
+            <LogOut size={17} />
+          </button>
         </div>
+      </aside>
 
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
+      <main className="panel">
+        <header className="panel-header">
+          <h1>{view.label}</h1>
+        </header>
+        <div className="panel-body">
+          {error && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
 
-        {documents === null ? (
-          !error && <p className="muted">Loading documents…</p>
-        ) : (
-          <>
-            <DocumentSection
-              title="Owned by me"
-              empty="You haven't created anything yet. Start a new document or import a file."
-              documents={owned}
-              onDelete={setDeleting}
-            />
-            <DocumentSection
-              title="Shared with me"
-              empty="Nothing has been shared with you yet."
-              documents={shared}
-            />
-          </>
-        )}
+          {showOverview && (
+            <section aria-labelledby="actions-heading">
+              <h2 id="actions-heading">Quick actions</h2>
+              <div className="actions">
+                <button className="action" disabled={busy !== null} onClick={() => void create()}>
+                  <FolderArt palette="forest" mark="M12 5v14M5 12h14" />
+                  <strong>{busy === "create" ? "Creating…" : "New document"}</strong>
+                  <span>Start from a blank page</span>
+                </button>
+                <button
+                  className={dragging ? "action dragging" : "action"}
+                  disabled={busy !== null}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  <FolderArt palette="sky" mark="M12 16V5M7 9.500 12 4.500l5 5M5 19.500h14" />
+                  <strong>{busy === "import" ? "Importing…" : "Import or drop a file"}</strong>
+                  <span>.txt, .md or .docx, up to 2 MB</span>
+                </button>
+                <button className="action" onClick={() => setViewId("shared")}>
+                  <FolderArt
+                    palette="coral"
+                    mark="M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20v-1.500a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V20M16 4.200a3.500 3.500 0 0 1 0 6.600M21.500 20v-1.500a5 5 0 0 0-3.500-4.800"
+                  />
+                  <strong>Shared with you</strong>
+                  <span>Documents from your team</span>
+                </button>
+              </div>
+            </section>
+          )}
+          <input
+            ref={fileInput}
+            type="file"
+            hidden
+            aria-label="File to import"
+            accept={IMPORT_EXTENSIONS.join(",")}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = ""; // So choosing the same file again still fires a change.
+              importFile(file);
+            }}
+          />
+
+          {documents === null ? (
+            !error && <p className="muted">Loading documents…</p>
+          ) : (
+            <>
+              {showOverview && listed.length > 0 && (
+                <RecentDocuments documents={listed.slice(0, RECENT_COUNT)} />
+              )}
+              <section aria-label={searching ? "Search results" : "All documents"}>
+                {(showOverview || searching) && (
+                  <h2>{searching ? "Search results" : "Documents"}</h2>
+                )}
+                {listed.length > 0 ? (
+                  <DocumentTable documents={listed} onDelete={setDeleting} />
+                ) : (
+                  <p className="empty">
+                    {searching ? `Nothing matches “${query.trim()}”.` : view.empty}
+                  </p>
+                )}
+              </section>
+            </>
+          )}
+        </div>
       </main>
 
       {deleting && (
@@ -145,124 +247,11 @@ export function Library({ user, onImported, onSignedOut }: Props) {
           document={deleting}
           onClose={() => setDeleting(null)}
           onDeleted={() => {
-            setDocuments((all) => all?.filter((d) => d.id !== deleting.id) ?? null);
+            setDocuments((current) => current?.filter((d) => d.id !== deleting.id) ?? null);
             setDeleting(null);
           }}
         />
       )}
-    </>
-  );
-}
-
-function DocumentSection(props: {
-  title: string;
-  empty: string;
-  documents: DocumentSummary[];
-  onDelete?: (document: DocumentSummary) => void;
-}) {
-  return (
-    <section className="document-section" aria-label={props.title}>
-      <h2>
-        {props.title} <span className="count">{props.documents.length}</span>
-      </h2>
-      {props.documents.length === 0 ? (
-        <p className="muted">{props.empty}</p>
-      ) : (
-        <ul>
-          {props.documents.map((doc) => (
-            <li key={doc.id}>
-              <a
-                href={documentPath(doc.id)}
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-                  event.preventDefault();
-                  navigate(documentPath(doc.id));
-                }}
-              >
-                <span className="document-title">{doc.title}</span>
-                <span className="document-people">
-                  <People document={doc} />
-                </span>
-                <span className="document-when muted">
-                  {formatWhen(doc.updatedAt)} by {doc.updatedBy}
-                </span>
-              </a>
-              {props.onDelete && (
-                <button
-                  className="icon-button"
-                  aria-label={`Delete ${doc.title}`}
-                  title="Delete"
-                  onClick={() => props.onDelete?.(doc)}
-                >
-                  <Trash2 size={16} />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function People({ document: doc }: { document: DocumentSummary }) {
-  if (doc.access !== "owner") {
-    return (
-      <>
-        <Avatar user={doc.owner} />
-        {doc.owner.name}
-        <span className="badge">{doc.access === "editor" ? "Can edit" : "View only"}</span>
-      </>
-    );
-  }
-  if (doc.sharedWith === 0) return <span className="muted">Only you</span>;
-  return (
-    <>
-      Shared with {doc.sharedWith} {doc.sharedWith === 1 ? "person" : "people"}
-    </>
-  );
-}
-
-function DeleteDialog(props: {
-  document: DocumentSummary;
-  onClose: () => void;
-  onDeleted: () => void;
-}) {
-  const { title, sharedWith, id } = props.document;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function confirm() {
-    setBusy(true);
-    try {
-      await api.deleteDocument(id);
-      props.onDeleted();
-    } catch (err) {
-      setError(errorMessage(err));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Dialog title="Delete this document?" onClose={props.onClose}>
-      <p>
-        “{title}” will be deleted for good
-        {sharedWith > 0 && `, including for the ${sharedWith === 1 ? "person" : `${sharedWith} people`} you shared it with`}
-        .
-      </p>
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="dialog-actions">
-        <button className="button" onClick={props.onClose}>
-          Keep it
-        </button>
-        <button className="button danger" disabled={busy} onClick={() => void confirm()}>
-          Delete
-        </button>
-      </div>
-    </Dialog>
+    </div>
   );
 }

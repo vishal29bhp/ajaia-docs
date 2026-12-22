@@ -1,8 +1,9 @@
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
 import { describe, expect, it } from "vitest";
-import { importFile } from "../server/importFile";
+import { importFile } from "../../server/importFile";
 
-const nodeTypes = (content: { content?: { type: string }[] }) => content.content?.map((n) => n.type);
+const nodeTypes = (content: { content?: { type: string }[] }) =>
+  content.content?.map((n) => n.type);
 
 describe("importing files", () => {
   it("turns Markdown into formatted content and reports what it dropped", async () => {
@@ -75,9 +76,17 @@ describe("importing files", () => {
   });
 
   it("accepts an empty file and rejects unsupported or unreadable ones", async () => {
-    expect(nodeTypes((await importFile("empty.md", Buffer.from(""))).content)).toEqual(["paragraph"]);
-    await expect(importFile("photo.png", Buffer.from("x"))).rejects.toThrow(/Only .txt, .md and .docx/);
-    await expect(importFile("binary.txt", Buffer.from([0xff, 0xfe, 0x00]))).rejects.toThrow(/UTF-8/);
-    await expect(importFile("fake.docx", Buffer.from("not a zip"))).rejects.toThrow(/couldn't be read/);
+    expect(nodeTypes((await importFile("empty.md", Buffer.from(""))).content)).toEqual([
+      "paragraph",
+    ]);
+    await expect(importFile("photo.png", Buffer.from("x"))).rejects.toThrow(
+      /Only .txt, .md and .docx/,
+    );
+    await expect(importFile("binary.txt", Buffer.from([0xff, 0xfe, 0x00]))).rejects.toThrow(
+      /UTF-8/,
+    );
+    await expect(importFile("fake.docx", Buffer.from("not a zip"))).rejects.toThrow(
+      /couldn't be read/,
+    );
   });
 });
